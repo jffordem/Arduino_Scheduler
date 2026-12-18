@@ -282,8 +282,8 @@ The ESP32-S3-DevKitC-1 has two USB connectors that serve different purposes:
 
 | Port | Chip | Windows device | Purpose |
 |---|---|---|---|
-| Micro-USB | CH343 UART bridge | COM3 (or similar — varies by board) | Serial monitor + programming |
-| USB-C | Native ESP32-S3 USB | COM4 in dev / HID device in hid | HID output to gaming PC |
+| USB-C (UART) | CH343 UART bridge | COM7 here (varies by machine) | Serial monitor + programming |
+| USB-C (USB) | Native ESP32-S3 USB | CDC serial port in dev / HID device in hid | HID output to gaming PC |
 
 **Serial output always comes through the CH343 port** (UART0), regardless of
 which build is running. Keep the serial monitor pointed there. Windows assigns
@@ -318,14 +318,14 @@ Both scripts use `pio run -t upload` (not bare `pio run`, which only compiles).
 
 ### Flashing the hid build
 
-`flash-hid.bat` uploads via COM5 using esptool. If the board's auto-download
+`flash-hid.bat` uploads through the CH343 port (`upload_port`) using esptool. If the board's auto-download
 circuit triggers automatically, no button press is needed. If esptool times out
 with a connection error, do the manual dance first:
 
 1. Hold **BOOT**, tap **RESET**, release **BOOT**
 2. Immediately run `flash-hid.bat`
 
-After a successful hid flash, COM6 changes from a CDC serial port to a HID
+After a successful hid flash, the native USB port changes from a CDC serial port to a HID
 device. Windows may take a few seconds to recognize the new HID mouse/keyboard.
 Press **RST** once if the device doesn't reboot automatically after flashing.
 
