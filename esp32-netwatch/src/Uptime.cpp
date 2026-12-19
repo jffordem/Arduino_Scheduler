@@ -120,8 +120,8 @@ static void loadEvents() {
         Event e{};
         e.type   = d["t"] | 0;
         e.detail = d["d"] | 0;
-        e.start  = d["s"] | 0;
-        e.end    = d["e"] | 0;
+        e.start  = d["s"].as<uint32_t>();
+        e.end    = d["e"].as<uint32_t>();
         e.saved  = true;
         addEvent(e);
         lines++;

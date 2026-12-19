@@ -10,6 +10,7 @@
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <LittleFS.h>
+#include <ArduinoOTA.h>
 #include "secrets.h"
 #include "Config.h"
 #include "Shared.h"
@@ -64,7 +65,18 @@ void setup() {
         Serial.println("Wi-Fi not connected yet; it keeps trying, and the outage is logged.");
 
     configTime(0, 0, NTP_SERVER);  // times are kept in UTC; the page shows local time
+#ifdef OTA_PASSWORD
+    // Wireless updates: `pio run -e ota -t upload`. ArduinoOTA also starts mDNS
+    // under this hostname and advertises the update service.
+    ArduinoOTA.setHostname(NETWATCH_HOSTNAME);
+    ArduinoOTA.setPassword(OTA_PASSWORD);
+    ArduinoOTA.onStart([] { Serial.println("[OTA] update starting"); });
+    ArduinoOTA.onEnd([] { Serial.println("[OTA] update done; restarting"); });
+    ArduinoOTA.onError([](ota_error_t e) { Serial.printf("[OTA] error %u\n", e); });
+    ArduinoOTA.begin();
+#else
     MDNS.begin(NETWATCH_HOSTNAME);
+#endif
     MDNS.addService("http", "tcp", 80);
 
     uptime_begin();
@@ -76,6 +88,9 @@ void setup() {
 
 void loop() {
     web_poll();
+#ifdef OTA_PASSWORD
+    ArduinoOTA.handle();
+#endif
 
     static uint32_t lastPrint = 0;
     if (millis() - lastPrint >= 60000) {
