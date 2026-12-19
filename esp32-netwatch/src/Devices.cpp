@@ -1,6 +1,7 @@
 #include "Devices.h"
 #include "Config.h"
 #include "Shared.h"
+#include "Alerts.h"
 #include <WiFi.h>
 #include <LittleFS.h>
 #include <vector>
@@ -191,9 +192,15 @@ void devices_scan() {
             devices.push_back(nd);
             d = &devices.back();
             added++;
-            if (haveBaseline)
-                Serial.printf("[DEV] NEW device %s at %s\n", macToString(h.mac).c_str(),
-                              IPAddress(h.ip).toString().c_str());
+            if (haveBaseline) {
+                String mac = macToString(h.mac), ip = IPAddress(h.ip).toString();
+                Serial.printf("[DEV] NEW device %s at %s\n", mac.c_str(), ip.c_str());
+                alerts_queue("New device on your network",
+                             "IP " + ip + ", MAC " + mac +
+                                 (isPrivateMac(h.mac) ? " (a private address, often a phone)." : ".") +
+                                 " Name it or mark it OK in netwatch.",
+                             ALERT_DEFAULT, "new");
+            }
         }
         d->ip     = h.ip;
         d->online = true;
