@@ -96,9 +96,11 @@ void devices_begin() {
         Device d;
         if (!parseMac(o["m"] | "", d.mac)) continue;
         d.name  = o["n"] | "";
-        d.ip    = o["i"] | 0;
-        d.first = o["f"] | 0;
-        d.last  = o["l"] | 0;
+        // as<uint32_t>(): "| 0" reads an int, and these exceed INT_MAX
+        // (an IP ending .128 or higher), which turned them into 0.
+        d.ip    = o["i"].as<uint32_t>();
+        d.first = o["f"].as<uint32_t>();
+        d.last  = o["l"].as<uint32_t>();
         d.ack   = o["a"] | false;
         devices.push_back(d);
     }
@@ -115,20 +117,31 @@ struct Hit { uint8_t mac[6]; uint32_t ip; };
 struct ArpCall {
     tcpip_api_call_data call;   // must come first
     uint8_t net[3];
-    int     from, to;           // addresses to ask, or none when reading
-    Hit*    hits;
+    int     host;               // address to ask (request only)
+    Hit*    hits;               // table entries (read only)
     int     maxHits, nHits;
 };
 
 static err_t arpRequest(tcpip_api_call_data* data) {
     auto* c = reinterpret_cast<ArpCall*>(data);
     if (!netif_default) return ERR_IF;
-    for (int i = c->from; i <= c->to; i++) {
-        ip4_addr_t a;
-        IP4_ADDR(&a, c->net[0], c->net[1], c->net[2], i);
-        etharp_request(netif_default, &a);
-    }
+    ip4_addr_t a;
+    IP4_ADDR(&a, c->net[0], c->net[1], c->net[2], c->host);
+    etharp_request(netif_default, &a);
     return ERR_OK;
+}
+
+// Sends one request per address, spaced out. Sent as a burst, the ESP32's
+// Wi-Fi drops everything after about the fifth broadcast, so devices at the
+// end of each batch were never found.
+static void requestBatch(const IPAddress& me, int from, int to) {
+    for (int host = from; host <= to; host++) {
+        ArpCall req{};
+        req.net[0] = me[0]; req.net[1] = me[1]; req.net[2] = me[2];
+        req.host = host;
+        tcpip_api_call(arpRequest, &req.call);
+        vTaskDelay(pdMS_TO_TICKS(ARP_SPACING_MS));
+    }
 }
 
 static err_t arpRead(tcpip_api_call_data* data) {
@@ -156,13 +169,12 @@ void devices_scan() {
 
     std::vector<Hit> found;
     for (int from = 1; from <= 254; from += ARP_BATCH) {
-        ArpCall req{};
-        req.net[0] = me[0]; req.net[1] = me[1]; req.net[2] = me[2];
-        req.from = from;
-        req.to   = min(from + ARP_BATCH - 1, 254);
-        tcpip_api_call(arpRequest, &req.call);
-
-        vTaskDelay(pdMS_TO_TICKS(ARP_WAIT_MS));
+        int to = min(from + ARP_BATCH - 1, 254);
+        // Ask every address twice: a single request or reply is sometimes lost.
+        for (int round = 0; round < ARP_ROUNDS; round++) {
+            requestBatch(me, from, to);
+            vTaskDelay(pdMS_TO_TICKS(ARP_WAIT_MS));
+        }
 
         Hit buf[ARP_TABLE_SIZE];
         ArpCall rd{};

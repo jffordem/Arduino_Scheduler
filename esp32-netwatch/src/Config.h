@@ -28,7 +28,9 @@ constexpr uint32_t SCAN_INTERVAL_MS   = 5 * 60 * 1000;
 constexpr uint32_t FIRST_SCAN_AFTER_MS = 20 * 1000;
 constexpr size_t   MAX_DEVICES        = 160;
 constexpr int      ARP_BATCH          = 8;    // addresses asked per batch (ARP table holds 10)
-constexpr uint32_t ARP_WAIT_MS        = 400;  // wait for replies before reading the table
+constexpr int      ARP_ROUNDS         = 2;    // times each address is asked per scan
+constexpr uint32_t ARP_SPACING_MS     = 10;   // gap between requests; bursts get dropped
+constexpr uint32_t ARP_WAIT_MS        = 250;  // wait for replies after each round
 
 // ── Alerts (ntfy) ───────────────────────────────────────────────────────────
 // Turned on by defining NTFY_TOPIC in secrets.h. Anyone who knows the topic

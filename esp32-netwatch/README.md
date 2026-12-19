@@ -3,7 +3,7 @@
 An ESP32-S3-DevKitC-1 that sits on the home Wi-Fi and does two jobs, shown at **http://netwatch.local/**:
 
 - **Uptime logger.** Every 30 seconds it checks, in order: its own Wi-Fi, the router (ping), the DNS server (a direct lookup of `example.com`), and the internet (Google's and Microsoft's "am I online?" pages). When the internet is unreachable for two checks in a row it logs an outage, blamed on the first link that failed. The Status tab shows the current state, a 24-hour availability bar in 5-minute slots, and the history of outages and restarts.
-- **Device watcher.** Every 5 minutes it asks every address on the local /24 network for its hardware (MAC) address over ARP. The first scan becomes the baseline. Any device seen after that is flagged **new** on the Devices tab until you name it or press OK.
+- **Device watcher.** Every 5 minutes it asks every address on the local /24 network, twice, for its hardware (MAC) address over ARP. Requests are spaced about 10 ms apart, because the ESP32's Wi-Fi drops broadcasts sent in a burst. The first scan becomes the baseline. Any device seen after that is flagged **new** on the Devices tab until you name it or press OK.
 
 - **Phone alerts** through [ntfy](https://ntfy.sh): when the connection comes back after an outage (it can't send while the internet is down), when a new device joins, and, at low priority, when netwatch restarts, which usually means the power went out.
 
@@ -35,6 +35,26 @@ Outages, restarts and the device list are saved to flash (LittleFS), so they sur
    ```
 
 3. Open http://netwatch.local/, or the IP address the serial log prints.
+
+### Wireless updates
+
+After the first USB flash, netwatch can be updated over Wi-Fi, so it can stay wherever it lives:
+
+```
+pio run -e ota -t upload
+```
+
+This needs an update password in two git-ignored places, with the same value in both:
+
+- `src/secrets.h`: `#define OTA_PASSWORD "..."`
+- `ota_secrets.ini` (next to `platformio.ini`):
+
+  ```ini
+  [env:ota]
+  upload_flags = --auth=...
+  ```
+
+Without `OTA_PASSWORD`, wireless updates are off, and USB flashing still works. The upload goes to `netwatch.local`; if your PC can't resolve that, change `upload_port` in `platformio.ini` to the board's IP address.
 
 The web page is built into the firmware, so there's no separate filesystem upload. Settings such as intervals and test addresses are in `src/Config.h`.
 
