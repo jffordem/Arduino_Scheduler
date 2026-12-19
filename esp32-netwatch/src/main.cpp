@@ -2,7 +2,8 @@
 //
 // A monitor task checks the connection every 30 seconds (router, DNS,
 // internet) and logs outages with the link that failed, and scans the local
-// network every 5 minutes for devices, flagging new ones. The web server runs
+// network every 5 minutes for devices, flagging new ones. Outages, new
+// devices and restarts are pushed to the phone through ntfy. The web server runs
 // in loop() and shows both at http://netwatch.local/.
 
 #include <Arduino.h>
@@ -14,6 +15,7 @@
 #include "Shared.h"
 #include "Uptime.h"
 #include "Devices.h"
+#include "Alerts.h"
 #include "Web.h"
 
 SemaphoreHandle_t gLock;
@@ -32,6 +34,7 @@ static void monitorTask(void*) {
             devices_scan();
             nextScan = millis() + SCAN_INTERVAL_MS;
         }
+        alerts_send();
         vTaskDelay(pdMS_TO_TICKS(200));
     }
 }
@@ -68,7 +71,7 @@ void setup() {
     devices_begin();
     web_begin();
 
-    xTaskCreatePinnedToCore(monitorTask, "monitor", 12288, nullptr, 1, nullptr, 1);
+    xTaskCreatePinnedToCore(monitorTask, "monitor", 16384, nullptr, 1, nullptr, 1);
 }
 
 void loop() {

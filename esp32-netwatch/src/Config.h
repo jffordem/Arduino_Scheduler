@@ -29,3 +29,12 @@ constexpr uint32_t FIRST_SCAN_AFTER_MS = 20 * 1000;
 constexpr size_t   MAX_DEVICES        = 160;
 constexpr int      ARP_BATCH          = 8;    // addresses asked per batch (ARP table holds 10)
 constexpr uint32_t ARP_WAIT_MS        = 400;  // wait for replies before reading the table
+
+// ── Alerts (ntfy) ───────────────────────────────────────────────────────────
+// Turned on by defining NTFY_TOPIC in secrets.h. Anyone who knows the topic
+// can read it on the public server, so use a long random name.
+
+constexpr const char* NTFY_SERVER       = "https://ntfy.sh";
+constexpr uint32_t    ALERT_TIMEOUT_MS  = 8000;
+constexpr uint32_t    ALERT_RETRY_MS    = 30 * 1000;
+constexpr size_t      MAX_QUEUED_ALERTS = 20;

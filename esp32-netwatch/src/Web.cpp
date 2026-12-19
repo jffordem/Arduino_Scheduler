@@ -1,6 +1,7 @@
 #include "Web.h"
 #include "Devices.h"
 #include "Uptime.h"
+#include "Alerts.h"
 #include "page.h"
 #include <WebServer.h>
 #include <ArduinoJson.h>
@@ -47,6 +48,15 @@ void web_begin() {
 
     server.on("/api/scan", HTTP_POST, [] {
         devices_requestScan();
+        server.send(202, "application/json", "{\"ok\":true}");
+    });
+
+    server.on("/api/alerts/test", HTTP_POST, [] {
+        if (!alerts_enabled()) {
+            server.send(409, "application/json", "{\"ok\":false,\"error\":\"alerts are off\"}");
+            return;
+        }
+        alerts_queue("Test from netwatch", "Alerts are working.", ALERT_DEFAULT, "white_check_mark");
         server.send(202, "application/json", "{\"ok\":true}");
     });
 

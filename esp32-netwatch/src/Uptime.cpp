@@ -2,6 +2,7 @@
 #include "Checks.h"
 #include "Config.h"
 #include "Shared.h"
+#include "Alerts.h"
 #include <WiFi.h>
 #include <LittleFS.h>
 #include <esp_system.h>
@@ -11,6 +12,16 @@
 // the one to blame.
 enum Cause : uint8_t { C_OK, C_WIFI, C_ROUTER, C_DNS, C_INTERNET };
 static const char* const CAUSE_NAMES[] = { "ok", "wifi", "router", "dns", "internet" };
+
+static const char* const CAUSE_TITLES[] = {
+    "", "netwatch lost Wi-Fi", "Router stopped responding", "DNS stopped answering", "Internet was down"
+};
+static const char* const CAUSE_DETAIL[] = {
+    "", "netwatch lost its Wi-Fi connection.",
+    "The router stopped answering ping.",
+    "The router answered, but the DNS server didn't.",
+    "The router and DNS answered, but the internet was unreachable."
+};
 
 enum EventType : uint8_t { EV_OUTAGE, EV_BOOT };
 
@@ -22,6 +33,8 @@ struct Event {
     bool     open;            // an outage still in progress
     bool     saved;           // written to flash
 };
+
+static const char* resetReasonName(uint8_t r);
 
 static const char* EVENTS_PATH = "/events.jsonl";
 
@@ -127,6 +140,10 @@ void uptime_begin() {
     boot.type   = EV_BOOT;
     boot.detail = (uint8_t)esp_reset_reason();
     addEvent(boot);  // dated by uptime_tick() once the clock is set
+    alerts_queue("netwatch restarted",
+                 String("Reason: ") + resetReasonName(boot.detail) +
+                     ". A power-on restart usually means the power went out.",
+                 ALERT_LOW, "electric_plug");
     Serial.printf("[NET] %u events loaded from flash\n", (unsigned)events.size() - 1);
 }
 
@@ -171,7 +188,13 @@ void uptime_check() {
             e.open  = false;
             e.endMs = nowMs;
             e.end   = epochAt(nowMs);
-            Serial.printf("[NET] outage over after %lus\n", (unsigned long)((nowMs - e.startMs) / 1000));
+            uint32_t secs = (nowMs - e.startMs) / 1000;
+            Serial.printf("[NET] outage over after %lus\n", (unsigned long)secs);
+            // Sent now that the connection is back.
+            uint8_t c = e.detail < 5 ? e.detail : (uint8_t)C_INTERNET;
+            alerts_queue(String(CAUSE_TITLES[c]) + " for " + alerts_duration(secs),
+                         String(CAUSE_DETAIL[c]) + " Back online now.",
+                         c == C_WIFI ? ALERT_DEFAULT : ALERT_HIGH, "warning");
         }
     } else {
         if (failStreak == 0) {
@@ -257,6 +280,8 @@ void uptime_json(JsonDocument& doc) {
     board["freeHeap"] = ESP.getFreeHeap();
     board["checks"]   = checksTotal;
     board["checksOk"] = checksOk;
+
+    alerts_json(doc["alerts"].to<JsonObject>());
 
     // Oldest slot first; -1 means no data for that slot.
     JsonArray day = doc["day"].to<JsonArray>();

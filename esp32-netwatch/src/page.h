@@ -71,6 +71,10 @@ static const char PAGE_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
       <h2>Outages and restarts</h2>
       <table class="ev"><tbody id="events"></tbody></table>
     </div>
+    <div class="row muted" id="alertrow" style="margin-top:0.4rem">
+      <span id="alertinfo"></span>
+      <button class="act hidden" id="testbtn" onclick="testAlert()">Send test alert</button>
+    </div>
     <div class="muted" id="netinfo"></div>
   </section>
 
@@ -160,6 +164,17 @@ function drawStatus(d) {
   });
   $("events").innerHTML = rows.join("") || `<tr><td></td><td class="muted">No outages recorded yet.</td></tr>`;
 
+  const a = d.alerts || {};
+  if (!a.enabled) {
+    $("alertinfo").textContent = "Alerts: off (add NTFY_TOPIC to secrets.h)";
+  } else {
+    let t = `Alerts: on · ntfy topic ${a.topic} · ${a.sent} sent`;
+    if (a.queued) t += ` · ${a.queued} waiting`;
+    if (a.lastError) t += ` · last attempt failed: ${a.lastError}`;
+    $("alertinfo").textContent = t;
+  }
+  $("testbtn").classList.toggle("hidden", !a.enabled);
+
   const n = d.network;
   $("netinfo").textContent = `${n.ssid} · signal ${n.rssi} dBm · netwatch at ${n.ip} · router ${n.gateway} · DNS ${n.dns} · up ${dur(d.board.uptime)}`;
 }
@@ -203,6 +218,11 @@ async function scanNow() {
   $("scanbtn").disabled = true;
   await post("/api/scan", {}).catch(showError);
   setTimeout(() => { $("scanbtn").disabled = false; refresh(); }, 2000);
+}
+async function testAlert() {
+  $("testbtn").disabled = true;
+  await post("/api/alerts/test", {}).catch(showError);
+  setTimeout(() => { $("testbtn").disabled = false; refresh(); }, 3000);
 }
 function showError(e) { $("error").textContent = "Couldn't reach netwatch (" + e.message + ")."; }
 
